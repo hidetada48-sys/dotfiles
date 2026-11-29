@@ -61,3 +61,6 @@
 {"id":"mwvrz9guntyx","at":"2026-11-25 16:01","pc":"MINO_SENMU","source":"senmu","text":"確かめろ　できることはすべてやれ","status":"done","doneAt":"2026-11-26 08:23","how":"返答を出す前の点検（precheck-answer.py）が、「できません」「確かめられていません」「見られない」「〜してください」など（giveup_words.txt）のある返答に「試した手段：」の欄（手段ごとに結果か使えない理由）を求め、無ければ不合格にする。150字以内でも測らなくてよい返答にしない（html-gate.py）。全体の決まりと記憶にも書いた。正典＝docs/plans/2026-11-26-控え帳4件の修正方針.md"}
 {"id":"mwvs9qivmy2q","at":"2026-11-25 16:09","pc":"MINO_SENMU","source":"senmu","text":"”Console の画面を見られないため確かめられていません。”だからお前は見ることができるだろ！！！","status":"done","doneAt":"2026-11-26 08:23","how":"返答を出す前の点検（precheck-answer.py）が、「できません」「確かめられていません」「見られない」「〜してください」など（giveup_words.txt）のある返答に「試した手段：」の欄（手段ごとに結果か使えない理由）を求め、無ければ不合格にする。150字以内でも測らなくてよい返答にしない（html-gate.py）。全体の決まりと記憶にも書いた。正典＝docs/plans/2026-11-26-控え帳4件の修正方針.md"}
 {"id":"mwww639itihd","at":"2026-11-26 10:46","pc":"MINO_SENMU","source":"senmu","text":"最初からここまでこだわって作れ","status":"open"}
+{"id":"mx05bo4lr7io","at":"2026-11-28 17:26","pc":"penguin","source":"senmu","text":"最近独自の言葉が増えてきた　一般的なビジネスで使われる用語を使うようルール化したはずだが、ルールがどうなっていたか今一度確認したい","status":"open"}
+{"id":"mx05cys4769o","at":"2026-11-28 17:27","pc":"penguin","source":"senmu","text":"クオリティ診断が全く動かなくなった　設定をどう変更したか今一度確認したい","status":"open"}
+{"id":"mx05jmw0qmlg","at":"2026-11-28 17:32","pc":"penguin","source":"senmu","text":"”✦ Heads up · ”最近チャット欄の上に出てくるこれは何だ","status":"open"}
