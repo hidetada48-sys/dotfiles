@@ -511,6 +511,41 @@ def stop_on_no_tried_means(inv, body):
     return True
 
 
+# ─── 伺わないと決まった事柄を伺わない（2026-12-01 専務「その質問あっているか？よく考えろ！！」「機械で恒久ルール化してないならしろ」）───
+# 調査帳の原料の4つの数字（原料使用量・原料仕入・前月繰越・ストック利用分）を専務に「お知らせください」と伺い叱責された
+# （2026-11-04 に原料の在庫管理から引くと決まっていた）。一覧＝noask_words.txt（正規表現<TAB>出どころ）
+def noask_patterns():
+    import os, re
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "noask_words.txt")
+    try:
+        lines = open(path, encoding="utf-8").read().splitlines()
+    except OSError:
+        return []
+    out = []
+    for l in lines:
+        if not l.strip() or l.strip().startswith("#"):
+            continue
+        pat, _, src = l.partition("	")
+        out.append((re.compile(pat.strip()), src.strip()))
+    return out
+
+
+def stop_on_noask(body):
+    hits = []
+    for l in (body or "").splitlines():
+        if any(w in l for w in ("要りません", "おたずねしない", "伺わない", "伺いません", "不要")):   # 伺わないと書いた文は通す
+            continue
+        for p, src in noask_patterns():
+            if p.search(l):
+                hits.append((l.strip(), src))
+    if not hits:
+        return False
+    print("NG：専務に伺わないと決まった事柄を伺っている。伺わずに、決まった出どころから自分で出す（noask_words.txt）：")
+    for h, src in hits[:3]:
+        print(f"  「{h[:60]}」→ {src}")
+    return True
+
+
 # ─── 作る伺いにクオリティ診断を入れる（2026-11-04 専務承認・控え帳 11/4 夜「クオリティ診断 作る前に方針を聞け」）───
 # エクセル・スライド資料を新しく作ってよいかを伺う文には、同じ返答の中でクオリティ診断（①体裁だけ／②体裁と中身）を伺う。
 # 11/4 夜「この作りで見本のエクセルを作ってよろしいですか」と伺い、「作れ」のあとで診断と見立てを別に伺って3回やりとりを増やした
@@ -952,6 +987,8 @@ if __name__ == "__main__":
     if stop_on_no_tried_means(inv, body):                 # 試した手段の欄（2026-11-26 専務承認）
         sys.exit(1)
     if stop_on_ask_for_work_list(inv, body):              # 作業用の一覧は伺わずに作る（2026-11-17 専務承認）
+        sys.exit(1)
+    if stop_on_noask(body):                               # 伺わないと決まった事柄（2026-12-01 専務「機械で恒久ルール化しろ」）
         sys.exit(1)
     if stop_on_make_without_diagnosis(body):              # ①'''' 作る伺いにクオリティ診断（2026-11-04 専務承認）
         sys.exit(1)
