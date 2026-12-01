@@ -346,6 +346,49 @@ async function scheduleGenryo($: Dollar): Promise<void> {
   })
 }
 
+// 毎日12:05に、私へ販売ソフトの毎日の照らしを頼む（裏33・2026-12-01 専務承認「全て承認」「残りの準備を終わらせろ」）
+//   ・前日13:00 の毎日の控えを使い、その前の控えからの間に管理PCで入った伝票を試しの販売ソフトにも入れ、表100本を照らす
+//   ・画面を操作するのは昼休みか夕方以降の決まり（12/1 専務）。専務PCは16時半〜17時ごろに寝るため、昼休みの12:05にする。日曜は頼まない
+//   ・作りは原料在庫の朝の確かめと同じ（1日1回・開き直しても二重に頼まない・専務PCだけ・自動の実行では頼まない）
+const HANBAI_HOUR = 12
+const HANBAI_MINUTE = 5
+const STORE_HANBAI_ASKED = 'hanbaiAskedOn'
+const HANBAI_TEXT =
+  '【販売ソフトの毎日の照らし（12:05）】前日13時の毎日の控えを試しのデータベースに戻し（tools/hanbai_kensho/03_restore_to_kensho.ps1 -DbName HONBAN）、' +
+  '管理PCで入った伝票を試しの販売ソフトにも入れてから、表100本を照らしてください（tools/hanbai_kensho/06_compare.ps1）。' +
+  '手順と記録は docs/plans/2026-10-17-販売ソフトをWindows11で動かす改修を自力.md の2段目のとおり。結果をチャットで返してください。'
+
+function hanbaiTime(ms: number): number {
+  const d = new Date(ms)
+  d.setHours(HANBAI_HOUR, HANBAI_MINUTE, 0, 0)
+  return d.getTime()
+}
+
+async function askHanbai($: Dollar): Promise<void> {
+  const day = await today($)
+  if ((await $.store.get(STORE_HANBAI_ASKED)) === day) return
+  if (new Date(await $.clock.now()).getDay() === 0) return // 日曜は頼まない
+  await $.store.set(STORE_HANBAI_ASKED, day)
+  await $.prompt.submit({ text: HANBAI_TEXT })
+}
+
+async function scheduleHanbai($: Dollar): Promise<void> {
+  if (!(await $.env.get('COMPUTERNAME'))) return
+  if ((await $.env.get('CLAUDE_CODE_ENTRYPOINT')) === 'sdk-cli') return
+  const now = await $.clock.now()
+  let at = hanbaiTime(now)
+  if (now >= at) {
+    // 昼休みの間（12:05〜12:40）に開いた会話だけ頼む。それより後に開いた日は頼まない（仕事中の画面の操作を避ける）
+    if (now < at + 35 * 60 * 1000) await askHanbai($)
+    at = hanbaiTime(now + 24 * 60 * 60 * 1000)
+  }
+  $.clock.after(at - now, () => {
+    scheduleHanbai($).catch(() => {
+      // 頼めなくても会話は続ける（次の会話を開いたときにまた待ち始める）
+    })
+  })
+}
+
 export const register: Register = on => {
   // 会話の開始：/panel を用意し、その日の最初の起動なら最新を取り込む
   on('session.start', async ($, e, next) => {
@@ -368,6 +411,12 @@ export const register: Register = on => {
     $.clock.after(1, () => {
       scheduleGenryo($).catch(() => {
         // 待てなくても会話は続ける（次の会話を開いたときにまた待ち始める）
+      })
+    })
+    // 毎日12:05の販売ソフトの照らしを待ち始める（裏33）
+    $.clock.after(2, () => {
+      scheduleHanbai($).catch(() => {
+        // 待てなくても会話は続ける
       })
     })
     try {
