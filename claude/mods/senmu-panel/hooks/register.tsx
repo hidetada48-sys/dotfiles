@@ -354,8 +354,8 @@ const HANBAI_HOUR = 12
 const HANBAI_MINUTE = 5
 const STORE_HANBAI_ASKED = 'hanbaiAskedOn'
 const HANBAI_TEXT =
-  '【販売ソフトの毎日の照らし（12:05）】前日13時の毎日の控えを試しのデータベースに戻し（tools/hanbai_kensho/03_restore_to_kensho.ps1 -DbName HONBAN）、' +
-  '管理PCで入った伝票を試しの販売ソフトにも入れてから、表100本を照らしてください（tools/hanbai_kensho/06_compare.ps1）。' +
+  '【販売ソフトの毎日の照らし（12:05）】tools/hanbai_kensho/10_daily.ps1 を流してください（前日13時の控えを HONBAN へ戻す→' +
+  '管理PCで入った伝票の一覧→試しの販売ソフトの画面で打ち込む→表100本を照らす→毎日の記録に1行）。' +
   '手順と記録は docs/plans/2026-10-17-販売ソフトをWindows11で動かす改修を自力.md の2段目のとおり。結果をチャットで返してください。'
 
 function hanbaiTime(ms: number): number {
