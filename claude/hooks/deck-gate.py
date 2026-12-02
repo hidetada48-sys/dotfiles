@@ -270,6 +270,9 @@ def user_text(e):
     """専務のご発言（ツールの結果や仕組みの差し込みは除く）。違えば None"""
     if e.get("type") != "user" or e.get("isMeta"):
         return None
+    # 2026-12-02 専務「クオリティ診断実施しろ」：会話の自動要約（引き継ぎのまとめ）は私の文を含むので、専務のお言葉に数えない
+    if e.get("isCompactSummary") or e.get("isVisibleInTranscriptOnly"):
+        return None
     bs = blocks(e)
     if any(b.get("type") == "tool_result" for b in bs):
         return None

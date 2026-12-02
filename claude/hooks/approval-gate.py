@@ -115,10 +115,11 @@ def last_exchange(transcript):
                 t = "".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text")
                 if t.strip():
                     return user, t
-            elif e.get("type") == "user" and not e.get("isMeta") and user_text(c):
+            elif e.get("type") == "user" and not e.get("isMeta") and not e.get("isCompactSummary") and user_text(c):
                 return user, ""                                   # 私の発言を挟まずに次のご発言が来た
             continue
-        if e.get("type") != "user" or e.get("isMeta"):
+        # 2026-12-02：会話の自動要約（引き継ぎのまとめ）は私の文を含むので、専務のお言葉に数えない
+        if e.get("type") != "user" or e.get("isMeta") or e.get("isCompactSummary"):
             continue
         user = user_text(c)
     return user, ""
