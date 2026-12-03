@@ -926,8 +926,23 @@ def note_plain_failed(why):
         pass
 
 
+# 操作盤の〔AI点検〕ボタンの入・切（2026-12-04 専務「作れ」）。中身が off なら別のAIの点検をしない
+#   ★1回約10秒かかるため、専務が操作盤で切れるようにした。長さ・言葉・番号などの点検はそのまま行う
+AI_CHECK_SWITCH = Path.home() / ".claude" / "state" / "ai-check.txt"
+
+
+def ai_check_off():
+    try:
+        return AI_CHECK_SWITCH.read_text(encoding="utf-8").strip() == "off"
+    except Exception:
+        return False   # ファイルが無い・読めない＝入（これまでどおり点検する）
+
+
 def stop_on_plain(msg, inventory="", check_answer=True):
     """答え切っていない・伝わらない文が1つでもあれば NG。点検できないときは知らせて通す"""
+    if ai_check_off():
+        print("AI点検：切（専務が操作盤で切っている）。別のAIの点検はせずに通す。出す前に、専務の立場で1文ずつ読み直すこと")
+        return False
     issues, why = plain_issues(msg, inventory, check_answer)
     if why:
         print(f"注意：分かる日本語の点検ができませんでした（{why}）。出す前に、専務の立場で1文ずつ読み直すこと")

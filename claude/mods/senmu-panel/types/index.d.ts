@@ -35,6 +35,8 @@ declare module 'claude-code' {
       // 〔消す〕を1回押した控え帳の行の番号（空＝なし）
       noteDeleteArmed: string
       effortPick: EffortPick
+      // 〔AI点検〕の入・切（true＝入）
+      aiCheckOn: boolean
     }
   }
 }

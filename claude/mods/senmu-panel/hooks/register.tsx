@@ -1,5 +1,5 @@
 // 専務の操作盤
-// ・入力欄の上：その日の最初の起動なら取り込みの結果の1行と、〔保存3点〕〔横で質問〕〔控え帳〕と考える強さの〔中〕〔高〕〔超高〕（いつも出す）
+// ・入力欄の上：その日の最初の起動なら取り込みの結果の1行と、〔保存3点〕〔横で質問〕〔控え帳〕と考える強さの〔中〕〔高〕〔超高〕、〔AI点検 入／切〕（いつも出す）
 // ・右側の窓（/panel で開く）：〔未決事項〕〔横で質問〕〔控え帳〕を切り替えて表示
 // ・1日1回、その日の最初の起動で、全リポジトリに最新を自動で取り込む
 //   ★2026-10-13 専務指摘：〔最新を取り込む〕ボタンは最初の依頼を送ったあと（作業中）にしか出ず、
@@ -41,6 +41,10 @@ const noteDeleteArmed = atom({ plugin: 'senmu-panel', key: 'noteDeleteArmed' } a
 // ★2026-10-26 専務承認：押した強さを、次にボタンで変えるまで続ける（会話を開き直しても続ける）。
 //   選んでいるボタンをもう一度押すと選択を外し、/effort の強さに戻す
 const effortPick = atom({ plugin: 'senmu-panel', key: 'effortPick' } as const, '' as EffortPick)
+// 〔AI点検〕の入・切（true＝入）。返答を測るときの、別のAIに下書きを読ませる点検（1回約10秒）
+// ★2026-12-04 専務「作れ」：操作盤のボタンで入・切を切り替える。点検のプログラム（precheck-answer.py）は
+//   ~/.claude/state/ai-check.txt の中身が off なら、その点検だけを飛ばす。会話を開き直しても続く（そのPCの中）
+const aiCheckOn = atom({ plugin: 'senmu-panel', key: 'aiCheckOn' } as const, true)
 
 // PCをまたいで残す値の置き場（そのPCの中）
 const STORE_PENDING = 'pending'
@@ -62,6 +66,26 @@ type Dollar = EngineInterface
 async function home($: Dollar): Promise<string> {
   const h = (await $.env.get('HOME')) ?? (await $.env.get('USERPROFILE')) ?? ''
   return h.replace(/\\/g, '/').replace(/\/$/, '')
+}
+
+// 〔AI点検〕の入・切を書くファイル（点検のプログラムが読む）
+async function aiCheckFile($: Dollar): Promise<string> {
+  return `${await home($)}/.claude/state/ai-check.txt`
+}
+
+// ファイルから入・切を読む（無い・読めない＝入）
+async function loadAiCheck($: Dollar): Promise<boolean> {
+  const path = await aiCheckFile($)
+  if (!(await $.fs.exists(path))) return true
+  return (await $.fs.read(path)).trim() !== 'off'
+}
+
+// 〔AI点検〕を押したとき：入と切を入れ替え、ファイルに書く
+async function toggleAiCheck($: Dollar): Promise<void> {
+  const next = !(await read($, aiCheckOn))
+  await $.fs.write(await aiCheckFile($), next ? 'on\n' : 'off\n')
+  await update($, aiCheckOn, () => next)
+  await $.ui.toast(next ? 'AI点検を入れました' : 'AI点検を切りました（ほかの点検は続けます）')
 }
 
 // 控え帳のファイル（両方のPCが読む設定の保管場所 dotfiles の中）
@@ -432,6 +456,13 @@ export const register: Register = on => {
       // 読めなくても会話は続ける（/effort の強さで答える）
     }
     try {
+      // 〔AI点検〕の入・切をファイルから読む（前の会話で切ったら、切のまま始まる）
+      const isOn = await loadAiCheck($)
+      await update($, aiCheckOn, () => isOn)
+    } catch {
+      // 読めなくても会話は続ける（入のまま）
+    }
+    try {
       const saved = await loadPending($)
       await update($, pending, () => saved)
     } catch {
@@ -521,6 +552,7 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const shown = await read($, pullShown)
     const pick = await read($, effortPick)
+    const aiOn = await read($, aiCheckOn)
 
     return (
       <Box flexDirection="column">
@@ -546,6 +578,13 @@ export const register: Register = on => {
               onPress={() => pickEffort($, x.key)}
             />
           ))}
+          {/* 〔AI点検〕：入のときは色付き、切のときは色なし。押すたびに入・切が替わる */}
+          <Button
+            key="ai-check"
+            label={aiOn ? 'AI点検 入' : 'AI点検 切'}
+            variant={aiOn ? 'primary' : 'secondary'}
+            onPress={() => toggleAiCheck($)}
+          />
         </Box>
       </Box>
     )
