@@ -321,10 +321,36 @@ function genryoTime(ms: number): number {
   return d.getTime()
 }
 
-// 頼む（同じ日にもう頼んでいれば何もしない）
+// 待つ（ミリ秒）
+function wait($: Dollar, ms: number): Promise<void> {
+  return new Promise(resolve => {
+    $.clock.after(ms, () => resolve())
+  })
+}
+
+// 時刻の依頼を、開いている全部の会話のうち1つだけが引き受ける（2026-12-03 専務「直せ」）
+//   ★2026-12-03 専務指摘「3つセッションを開いているとすべてで同じ作業が始まる」：
+//     会話ごとに時計を持ち、同じ時刻に一斉に「今日はもう頼んだか」を見るので、どの会話も「まだ」と読んで頼んでいた
+//   ・会話ごとに0〜10秒ずらして待ち、専務PCの中のファイル（~/.claude/state/senmu-claim-<依頼>.txt）に
+//     「日付 会話の札」を書く。1.5秒待って読み直し、自分の札のまま残っていた会話だけが引き受ける
+//   ・その日すでにほかの会話が書いていれば引き受けない
+//   ・設計＝docs/plans/2026-12-03-複数のセッションで同じ作業が始まる件の直し方.md（mino-sakura-hq）
+async function claimToday($: Dollar, job: string): Promise<boolean> {
+  const day = await today($)
+  const path = `${await home($)}/.claude/state/senmu-claim-${job}.txt`
+  const mine = `${day} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+  await wait($, Math.floor(Math.random() * 10000))
+  if ((await $.fs.exists(path)) && (await $.fs.read(path)).startsWith(day + ' ')) return false
+  await $.fs.write(path, mine + '\n')
+  await wait($, 1500)
+  return (await $.fs.read(path)).trim() === mine
+}
+
+// 頼む（同じ日にもう頼んでいれば何もしない。ほかの会話が引き受けたら何もしない）
 async function askGenryo($: Dollar): Promise<void> {
   const day = await today($)
   if ((await $.store.get(STORE_GENRYO_ASKED)) === day) return
+  if (!(await claimToday($, 'genryo'))) return
   await $.store.set(STORE_GENRYO_ASKED, day)
   await $.prompt.submit({ text: GENRYO_TEXT })
 }
@@ -372,6 +398,7 @@ async function askHanbai($: Dollar, hour: number): Promise<void> {
   const key = `${STORE_HANBAI_ASKED}_${hour}`
   if ((await $.store.get(key)) === day) return
   if (new Date(await $.clock.now()).getDay() === 0) return // 日曜は頼まない
+  if (!(await claimToday($, `hanbai${hour}`))) return // ほかの会話が引き受けた
   await $.store.set(key, day)
   await $.prompt.submit({ text: hanbaiText(hour) })
 }
