@@ -1,5 +1,5 @@
 // 専務の操作盤
-// ・入力欄の上：その日の最初の起動なら取り込みの結果の1行と、〔保存3点〕〔横で質問〕〔控え帳〕と考える強さの〔中〕〔高〕〔超高〕、〔AI点検 入／切〕（いつも出す）
+// ・入力欄の上：その日の最初の起動なら取り込みの結果の1行と、〔保存3点〕〔横で質問〕〔控え帳〕〔AI点検切〕（押すと別のAIの点検を切る）と考える強さの〔中〕〔高〕〔超高〕（いつも出す）
 // ・右側の窓（/panel で開く）：〔未決事項〕〔横で質問〕〔控え帳〕を切り替えて表示
 // ・1日1回、その日の最初の起動で、全リポジトリに最新を自動で取り込む
 //   ★2026-10-13 専務指摘：〔最新を取り込む〕ボタンは最初の依頼を送ったあと（作業中）にしか出ず、
@@ -568,6 +568,15 @@ export const register: Register = on => {
           <Button key="save" label="保存3点" onPress={() => saveAll($)} />
           <Button key="open-ask" label="横で質問" onPress={() => openTab($, 'ask')} />
           <Button key="open-notes" label="控え帳" onPress={() => openTab($, 'notes')} />
+          {/* 〔AI点検切〕：ふだんは押されていない（色なし）＝点検あり。押すと色付き＝点検を切る。もう一度押すと戻る
+              ★2026-12-04 専務「通常時ボタンは切れていて押されておらず、点検ありの状態　"AI点検切"ボタンを押して点検を切る」
+              ★同日 専務「AI点検ボタンは控え帳の右隣にしろ」 */}
+          <Button
+            key="ai-check"
+            label="AI点検切"
+            variant={aiOn ? 'secondary' : 'primary'}
+            onPress={() => toggleAiCheck($)}
+          />
           {/* 考える強さ：選んでいるボタンは色が変わる */}
           <Text>考える強さ</Text>
           {EFFORTS.map(x => (
@@ -578,13 +587,6 @@ export const register: Register = on => {
               onPress={() => pickEffort($, x.key)}
             />
           ))}
-          {/* 〔AI点検〕：入のときは色付き、切のときは色なし。押すたびに入・切が替わる */}
-          <Button
-            key="ai-check"
-            label={aiOn ? 'AI点検 入' : 'AI点検 切'}
-            variant={aiOn ? 'primary' : 'secondary'}
-            onPress={() => toggleAiCheck($)}
-          />
         </Box>
       </Box>
     )
