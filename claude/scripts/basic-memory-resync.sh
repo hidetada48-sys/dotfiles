@@ -18,12 +18,19 @@ LOG_FILE="/tmp/basic-memory-resync.log"
 LOCK_DIR="/tmp/basic-memory-resync.lock"   # 多重実行を防ぐ鍵（ディレクトリ）
 STALE_SEC=600                              # 10分以上古い鍵は残骸とみなして奪う
 
-# basic-memory コマンドを解決（直接インストール > uvx の順）。無ければ空文字。
+# basic-memory の版は、接続の設定（~/.claude.json の mcpServers）と必ず同じにする（2026-12-09 専務「案1で直せ」）。
+#   版を固定せずに動かすとその日の最新版が使われ、索引（~/.basic-memory/memory.db）を新しい形に作り替える。
+#   そうなると接続側の固定の版が索引を読めず、記憶がつながらなくなる（10/23 は 0042、12/9 は 1.1.0 の 0045 で発生）。
+#   版を上げるときは、ここと ~/.claude.json の両方を同じ版にする。
+BM_VERSION="0.24.1"
+
+# basic-memory コマンドを解決（版を固定した uvx > 直接インストール の順）。無ければ空文字。
+#   litellm<1.92 は Windows で litellm 1.92 の組み立てに失敗するための上限（2026-07-13）。
 resolve_bm() {
-  if command -v basic-memory >/dev/null 2>&1; then
+  if command -v uvx >/dev/null 2>&1; then
+    echo "uvx --with litellm<1.92 basic-memory==$BM_VERSION"
+  elif command -v basic-memory >/dev/null 2>&1; then
     echo "basic-memory"
-  elif command -v uvx >/dev/null 2>&1; then
-    echo "uvx basic-memory"
   else
     echo ""
   fi
