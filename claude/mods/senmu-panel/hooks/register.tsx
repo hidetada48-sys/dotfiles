@@ -359,9 +359,113 @@ function wait($: Dollar, ms: number): Promise<void> {
 //     「日付 会話の札」を書く。1.5秒待って読み直し、自分の札のまま残っていた会話だけが引き受ける
 //   ・その日すでにほかの会話が書いていれば引き受けない
 //   ・設計＝docs/plans/2026-12-03-複数のセッションで同じ作業が始まる件の直し方.md（mino-sakura-hq）
+// ★2026-12-10 専務「直せ」（控え帳 12/10「定期の報告はアクティブなセッションでなく非アクティブなセッションで」）：
+//   セッションごとに「最後に専務が打ち込んだ時刻」「作業中かどうか」「開いている（最後に書いた時刻）」を
+//   ~/.claude/state/senmu-sessions/<会話の番号>.json に書く。定期の時刻には、開いているセッションがそろって「開いている」と
+//   書き直し、3秒待ってから、専務が最後に打ち込んだセッションと作業中・答え待ちのセッションを外し、
+//   残りでいちばん長く使われていないセッションに引き受けさせる。
+//   ほかのセッションは1分待ち、選ばれたセッションが引き受けたと書かなければ、今までの決め方（先に書いた方）で決め直す
+//   ★1分ごとの書き直しはやめた（同じ時刻にそろって書けば足り、会話を開いている間ずっと書き続けずに済む）
+//   設計＝docs/plans/2026-12-10-控え帳12月10日_定期の報告は使っていないセッ.md（mino-sakura-hq）
+type SessionRec = { id: string; alive: number; lastPrompt: number; status: string }
+const SESSION_GATHER_MS = 3 * 1000 // 開いているセッションがそろって書くのを待つ時間
+const SESSION_ALIVE_MS = 30 * 1000 // 30秒より前に書いたきりのセッションは、閉じたか定期の時刻に来なかったとみなす
+const SESSION_HAND_OVER_MS = 60 * 1000 // 選ばれたセッションに任せて待つ時間
+// 会話の番号が取れないときの代わり（読み込みごとに変わる）
+const SESSION_FALLBACK = `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+// 専務が打ち込んだとみなす依頼の出どころ（通知・ほかのセッション・定期の依頼は数えない）
+const PERSON_KINDS = ['composer', 'bridge', 'sdk', 'unclassified']
+// 操作盤が自分で送る定期の依頼の書き出し（専務の打ち込みとして数えない）
+const SCHEDULED_PREFIXES = ['【原料在庫の朝の確かめ', '【販売ソフトの検証']
+
+async function sessionsDir($: Dollar): Promise<string> {
+  return `${await home($)}/.claude/state/senmu-sessions`
+}
+
+// この会話の番号（会話の記録のファイル名）
+async function sessionId($: Dollar): Promise<string> {
+  try {
+    const p = (await $.session.info()).transcriptPath.replace(/\\/g, '/')
+    const name = (p.split('/').pop() ?? '').replace(/\.jsonl$/, '')
+    if (name) return name
+  } catch {
+    // 取れなければ代わりの番号
+  }
+  return SESSION_FALLBACK
+}
+
+// この会話の記録を書き直す（開いている時刻は毎回いまにする）
+async function writeSessionRec($: Dollar, patch: Partial<SessionRec>): Promise<void> {
+  const id = await sessionId($)
+  const path = `${await sessionsDir($)}/${id}.json`
+  let rec: SessionRec = { id, alive: 0, lastPrompt: 0, status: 'idle' }
+  try {
+    if (await $.fs.exists(path)) rec = { ...rec, ...(JSON.parse(await $.fs.read(path)) as Partial<SessionRec>) }
+  } catch {
+    // 壊れていれば作り直す
+  }
+  rec = { ...rec, ...patch, id, alive: await $.clock.now() }
+  await $.fs.write(path, JSON.stringify(rec) + '\n')
+}
+
+// 開いているセッションの記録を全部読む
+async function readSessionRecs($: Dollar): Promise<SessionRec[]> {
+  const dir = await sessionsDir($)
+  const now = await $.clock.now()
+  const recs: SessionRec[] = []
+  let ents: Awaited<ReturnType<typeof $.fs.list>> = []
+  try {
+    ents = await $.fs.list(dir)
+  } catch {
+    return [] // フォルダがまだ無い
+  }
+  for (const ent of ents) {
+    if (ent.kind !== 'file' || !ent.name.endsWith('.json')) continue
+    try {
+      const r = JSON.parse(await $.fs.read(`${dir}/${ent.name}`)) as SessionRec
+      if (now - r.alive < SESSION_ALIVE_MS) recs.push(r)
+    } catch {
+      // 読めない記録は飛ばす
+    }
+  }
+  return recs
+}
+
+// 定期の知らせや報告を引き受けるセッションを選ぶ（どのセッションが計算しても同じ答えになる）
+function chooseSession(recs: SessionRec[], me: string): string {
+  if (recs.length <= 1) return recs[0]?.id ?? me
+  // アクティブなセッション＝専務が最後に打ち込んだセッション
+  const active = recs.reduce((a, b) => (b.lastPrompt > a.lastPrompt ? b : a))
+  let cands = recs.filter(r => r.id !== active.id && r.status === 'idle')
+  if (cands.length === 0) cands = recs.filter(r => r.id !== active.id) // 空きが無ければ作業中のほかのセッション
+  if (cands.length === 0) return active.id
+  cands.sort((a, b) => a.lastPrompt - b.lastPrompt || a.id.localeCompare(b.id)) // いちばん長く使われていないセッション
+  return cands[0]?.id ?? active.id
+}
+
+// 専務が打ち込んだ依頼か（定期の依頼・通知・ほかのセッションからの文は数えない）
+function isPersonPrompt(kind: string, text: string, isMeta: boolean): boolean {
+  if (isMeta || !PERSON_KINDS.includes(kind)) return false
+  return !SCHEDULED_PREFIXES.some(p => text.startsWith(p))
+}
+
 async function claimToday($: Dollar, job: string): Promise<boolean> {
   const day = await today($)
   const path = `${await home($)}/.claude/state/senmu-claim-${job}.txt`
+  // 非アクティブなセッションを選ぶ（選ばれなかったセッションは1分待って、引き受けられたかを見る）
+  try {
+    // 開いているセッションは同じ時刻にそろってここへ来るので、まず「開いている」と書き、3秒待ってからそろった記録を読む
+    await writeSessionRec($, {})
+    await wait($, SESSION_GATHER_MS)
+    const me = await sessionId($)
+    if (chooseSession(await readSessionRecs($), me) !== me) {
+      await wait($, SESSION_HAND_OVER_MS)
+      if ((await $.fs.exists(path)) && (await $.fs.read(path)).startsWith(day + ' ')) return false
+      // 選ばれたセッションが書かなかった＝下の今までの決め方で決め直す
+    }
+  } catch {
+    // 記録が読み書きできなくても、下の今までの決め方で決める
+  }
   const mine = `${day} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
   await wait($, Math.floor(Math.random() * 10000))
   if ((await $.fs.exists(path)) && (await $.fs.read(path)).startsWith(day + ' ')) return false
@@ -469,6 +573,15 @@ export const register: Register = on => {
       // 読めなくても会話は続ける
     }
     await pullFirst($)
+    // このセッションの記録を作る（定期の報告を非アクティブなセッションへ回すため・2026-12-10）
+    //   自動の実行（claude -p）は数えない
+    if ((await $.env.get('CLAUDE_CODE_ENTRYPOINT')) !== 'sdk-cli') {
+      try {
+        await writeSessionRec($, {})
+      } catch {
+        // 書けなくても会話は続ける
+      }
+    }
     // 毎朝8:10の原料在庫の確かめを待ち始める（会話の始まりを止めないよう、別に走らせる）
     $.clock.after(1, () => {
       scheduleGenryo($).catch(() => {
@@ -509,11 +622,43 @@ export const register: Register = on => {
 
   // 起動時の取り込みの結果を、最初の依頼に私あての知らせとして添える（専務の画面には出ない）
   on('prompt.submit', async ($, e, next) => {
+    // 専務が打ち込んだ時刻を記録する（このセッションがアクティブなセッション・2026-12-10）
+    if (
+      isPersonPrompt(e.origin?.kind ?? 'composer', e.text, e.isMeta === true) &&
+      (await $.env.get('CLAUDE_CODE_ENTRYPOINT')) !== 'sdk-cli'
+    ) {
+      try {
+        await writeSessionRec($, { lastPrompt: await $.clock.now() })
+      } catch {
+        // 書けなくても依頼は通す
+      }
+    }
     const note = await read($, pullNote)
     if (note === '') return next(e)
     await update($, pullNote, () => '')
     return next({ ...e, context: [...(e.context ?? []), note] })
   }).catch(($, e, next) => next(e)) // 失敗しても専務の依頼は必ず通す
+
+  // セッションの状態（作業中・答え待ち・空き）を記録する（定期の報告を非アクティブなセッションへ回すため・2026-12-10）
+  on('session.state', async ($, e, next) => {
+    try {
+      if ((await $.env.get('CLAUDE_CODE_ENTRYPOINT')) !== 'sdk-cli') await writeSessionRec($, { status: e.status })
+    } catch {
+      // 書けなくても続ける
+    }
+    return next(e)
+  })
+
+  // セッションを閉じたら記録を消す（消せなくても2分で閉じたとみなす）
+  on('session.end', async ($, e, next) => {
+    try {
+      const path = `${await sessionsDir($)}/${await sessionId($)}.json`
+      if (await $.fs.exists(path)) await $.fs.remove(path)
+    } catch {
+      // 消せなくても続ける
+    }
+    return next(e)
+  })
 
   // 返答を作る直前：考える強さのボタンで選んだ強さに差し替える
   //   本体の返答だけ（部下に任せた作業＝サブエージェントは触らない）。強さの設定が無いモデルには足さない

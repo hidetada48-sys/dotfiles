@@ -885,11 +885,17 @@ def plain_issues(msg, inventory="", check_answer=True):
     if not exe:
         return [], "claude が見つからない"
     lean = ["--setting-sources", "", "--strict-mcp-config", "--no-chrome", "--disable-slash-commands",
-            "--no-session-persistence", "--model", "opus", "--tools", ""]   # 設定・フックを読まずに1回だけ答えさせる
+            "--no-session-persistence", "--model", "opus", "--tools", "",
+            "--effort", "high"]   # 設定・フックを読まずに1回だけ答えさせる
+    # ★2026-12-10 専務「直せ」（控え帳 12/5「機械のチェック時間が長い」）：
+    #   会話の環境（CLAUDE_CODE_PLUGIN_DIRS）を受け継ぐと、点検のAIにも操作盤が読み込まれ、
+    #   操作盤の「考える強さ」（超高など）で点検が動いていた（レポートの点検が約20秒→約62秒）。
+    #   点検のAIには操作盤を読み込ませず、強さは標準の「高」に決める
+    env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_PLUGIN_DIRS"}
     try:
         r = subprocess.run([exe, "-p", *lean, "--output-format", "json"],
                            input=PLAIN_PROMPT.format(draft=text, extra=extra),
-                           capture_output=True, text=True, encoding="utf-8", timeout=180)
+                           capture_output=True, text=True, encoding="utf-8", timeout=180, env=env)
         res = json.loads(r.stdout or "{}")
         if res.get("is_error"):
             return [], str(res.get("result") or "")[:120]

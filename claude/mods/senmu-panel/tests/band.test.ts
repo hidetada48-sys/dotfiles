@@ -107,7 +107,13 @@ test('控え帳についての伺いは未決事項に入れない', async ($, o
 //   updates＝リポジトリごとに取り込む更新の件数／failed＝取り込みに失敗させるリポジトリ
 function mockPull(
   on: Parameters<TestBody>[1],
-  opts: { updates?: Record<string, number>; failed?: string[]; env?: Record<string, string> } = {},
+  opts: {
+    updates?: Record<string, number>
+    failed?: string[]
+    env?: Record<string, string>
+    // フォルダの中身を試験ごとに返す（undefined なら下のリポジトリの一覧）
+    list?: (dir: string, files: Map<string, string>) => unknown[] | undefined
+  } = {},
 ) {
   mock.env(on, { HOME: '/h', ...opts.env })
   // 会話の開始・/panel の登録・やり取りの回数（まだ0回）を試験の中で受ける
@@ -123,12 +129,12 @@ function mockPull(
     files.set(key(e.path), e.text)
     return { value: undefined }
   })
-  on('fs.list', () => ({
-    value: [
+  on('fs.list', ($, e) => ({
+    value: (opts.list?.(key(e.path ?? ''), files) ?? [
       { name: 'mino-sakura-hq', kind: 'dir', size: 0, mtimeMs: 0 },
       { name: 'dotfiles', kind: 'dir', size: 0, mtimeMs: 0 },
       { name: '.claude', kind: 'dir', size: 0, mtimeMs: 0 },
-    ] as never,
+    ]) as never,
   }))
   on('process.run', ($, e) => {
     const repo = key(e.argv[2] ?? '').split('/').pop() ?? ''
@@ -353,10 +359,12 @@ test('8:10より前に開いた会話では、8:10になったら1回だけ頼�
   await clock.set(at(8, 9))
   expect(asks.length).toBe(0)
   await clock.set(at(8, 10))
+  await clock.advance(20000)                                           // 引き受けを決める待ち（3秒＋0〜10秒＋1.5秒）
   expect(asks.length).toBe(1)
   await clock.set(at(23, 0))
   expect(asks.length).toBe(1)
   await clock.set(at(8, 10, 13))
+  await clock.advance(20000)
   expect(asks.length).toBe(2)
 })
 
@@ -365,10 +373,10 @@ test('8:10を過ぎて開いた会話では開いたときに1回頼み、同じ
   mock.store(on)
   const asks = mockGenryo(on)
   await $.session.start({ cwd: '/h/mino-sakura-hq', surface: 'desktop', isInteractive: true })
-  await clock.advance(1000)                                            // 会話の始まりの1ミリ秒あとに待ち始める
+  await clock.advance(20000)                                           // 会話の始まりのあと、引き受けを決める待ち（3秒＋0〜10秒＋1.5秒）
   expect(asks.length).toBe(1)
   await $.session.start({ cwd: '/h/mino-sakura-hq', surface: 'desktop', isInteractive: true })
-  await clock.advance(1000)
+  await clock.advance(20000)
   expect(asks.length).toBe(1)
 })
 
@@ -384,4 +392,51 @@ test('自動の実行（claude -p）では頼まない', async ($, on) => {
   await $.session.start({ cwd: '/h/mino-sakura-hq', surface: 'desktop', isInteractive: true })
   await clock.set(at(8, 10, 13))
   expect(asks.length).toBe(0)
+})
+
+// 定期の知らせや報告は、非アクティブなセッションが引き受ける（2026-12-10 専務「直せ」）
+//   other＝ほかのセッションの記録（lastPrompt＝専務が最後に打ち込んだ時刻）
+function mockSessions(on: Parameters<TestBody>[1], other: { lastPrompt: number; status: string; alive: number }) {
+  // セッションの記録のフォルダは、入れ物の中のファイルを返す
+  const { files } = mockPull(on, {
+    env: { COMPUTERNAME: 'MINO_SENMU' },
+    list: (dir, fs) =>
+      dir.endsWith('/senmu-sessions')
+        ? [...fs.keys()]
+            .filter(k => k.startsWith(dir + '/'))
+            .map(k => ({ name: k.slice(dir.length + 1), kind: 'file', size: 0, mtimeMs: 0 }))
+        : undefined,
+  })
+  files.set('/h/.claude/state/senmu-sessions/other.json', JSON.stringify({ id: 'other', ...other }) + '\n')
+  const asks: string[] = []
+  on('prompt.submit', ($, e) => {
+    if (e.text.startsWith('【原料在庫の朝の確かめ')) asks.push(e.text)
+    return { text: e.text, context: e.context }
+  })
+  return { asks, files }
+}
+
+test('定期の報告：ほかのセッションがアクティブなら、このセッション（非アクティブ）がすぐ引き受ける', async ($, on) => {
+  const clock = mock.clock(on, { now: at(7, 0) })
+  mock.store(on)
+  const { asks } = mockSessions(on, { lastPrompt: at(7, 55), status: 'idle', alive: at(8, 10) + 2000 })
+  await $.session.start({ cwd: '/h/mino-sakura-hq', surface: 'desktop', isInteractive: true })
+  await clock.set(at(8, 10))
+  await clock.advance(20000)
+  expect(asks.length).toBe(1)
+})
+
+test('定期の報告：このセッションがアクティブなら引き受けず、ほかが1分引き受けなければ代わりに引き受ける', async ($, on) => {
+  const clock = mock.clock(on, { now: at(7, 0) })
+  mock.store(on)
+  const { asks } = mockSessions(on, { lastPrompt: at(7, 0), status: 'idle', alive: at(8, 10) + 2000 })
+  await $.session.start({ cwd: '/h/mino-sakura-hq', surface: 'desktop', isInteractive: true })
+  // 専務がこのセッションで打ち込む（このセッションがアクティブになる）
+  await clock.set(at(8, 5))
+  await $.prompt.submit({ text: '在庫を見せて' } as never)
+  await clock.set(at(8, 10))
+  await clock.advance(20000)
+  expect(asks.length).toBe(0)                                          // 非アクティブなほかのセッションに任せて待つ
+  await clock.advance(70000)
+  expect(asks.length).toBe(1)                                          // ほかが引き受けなかったので代わりに引き受ける
 })
