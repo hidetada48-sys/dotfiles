@@ -6,6 +6,7 @@ Claude がエクセルを開くコマンド（start / xdg-open / Invoke-Item / e
 - クオリティ診断（①か②）を伺って作った・直したエクセルで、合格前の物 → 開かせない（exit 2）
 - 定例の作り直し・過去の分析・原本は止めない（9/18 の「今日作った物は体裁検査の合格印が要る」はやめた）
 - tools/xlsx_opener.py を持たないリポジトリのエクセルは対象外
+★定例業務のエクセルを作るプログラムを、開かない合図を付けて流す命令も止める（2026-12-21・両OS）
 正典：mino-sakura-hq docs/plans/2026-10-21-クオリティ診断の作り方（案）.md
 """
 import datetime as dt
@@ -29,14 +30,53 @@ def xlsx_paths(cmd):
     return found
 
 
+# ★定例業務のエクセルを作るプログラム（作ったパソコンで自動で開く＝lib/auto_open.py・2026-11-04 専務承認）
+# 2026-12-21 専務「両方直せ」（控え帳 12/21「自動でエクセルが起動しなかった」）：
+# Claude が開かない合図（MINO_NO_OPEN・--no-open）を付けて流すと開かなかったため、その命令を止める
+TEIREI_PROGRAMS = re.compile(
+    r"(nisshi|stock_month_end|freight_calc|freight_profit|juyu_weekly_report|build_genryo_analysis"
+    r"|build_chem_cost|fetch_chem_ledger|genryo_zaiko|sludge_monthly|build_sludge_analysis)\.py")
+NO_OPEN = re.compile(r"MINO_NO_OPEN|--no-open")
+# 例外：試しのコピーに出すとき（一時フォルダ）・専務がその会話で開くなとおっしゃったとき
+TRIAL_PLACE = re.compile(r"scratchpad|AppData[\\/]+Local[\\/]+Temp|/tmp/", re.I)
+SENMU_NO_OPEN = re.compile(r"開くな|開かない(で|ように|でいい|でよい)|開かなくて(いい|よい)|立ち上げるな|起動するな")
+
+
+def last_prompt(data):
+    """専務の直近のお尋ね（注意書きのフックが会話ごとに控えた物・無ければ全会話で1つの物）"""
+    state = Path.home() / ".claude" / "state"
+    sid = str(data.get("session_id") or "")
+    for f in ([state / "last_prompt" / f"{sid}.txt"] if sid else []) + [state / "last_prompt.txt"]:
+        try:
+            return f.read_text(encoding="utf-8")
+        except Exception:
+            continue
+    return ""
+
+
+def no_open_violation(cmd, data):
+    """定例業務のエクセルを、開かない合図を付けて作る命令か（例外に当たれば None）"""
+    if not (TEIREI_PROGRAMS.search(cmd) and NO_OPEN.search(cmd)):
+        return None
+    if TRIAL_PLACE.search(cmd) or SENMU_NO_OPEN.search(last_prompt(data)):
+        return None
+    return ("[定例のエクセル] 定例業務のエクセルは、作ったパソコンで自動で開く決まりです（2026-11-04 専務承認）。\n"
+            "  開かない合図（MINO_NO_OPEN=1・--no-open）を外して流してください。\n"
+            "  合図を付けてよいのは、試しのコピー（一時フォルダ）に出すときと、専務がその会話で「開くな」とおっしゃったときだけ（2026-12-21）。\n")
+
+
 def main():
-    if os.name != "nt":
-        return 0   # 関門はWindowsだけ。Linuxでは止めない（専務指示 2026-09-19）
     try:
         data = json.loads(sys.stdin.buffer.read().decode("utf-8"))   # 日本語パスを文字化けさせない
     except Exception:
         return 0
     cmd = (data.get("tool_input") or {}).get("command") or ""
+    msg = no_open_violation(cmd, data)
+    if msg:
+        sys.stderr.write(msg)
+        return 2
+    if os.name != "nt":
+        return 0   # 開く前の関門はWindowsだけ。Linuxでは止めない（専務指示 2026-09-19）
     if ".xlsx" not in cmd or not OPEN_WORDS.search(cmd):
         return 0
     cwd = Path(data.get("cwd") or os.getcwd())
