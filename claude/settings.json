@@ -311,5 +311,6 @@
   "disabledMcpServers": [
     "claude.ai Gmail",
     "claude.ai Google Calendar"
-  ]
+  ],
+  "model": "claude-opus-5-6"
 }
