@@ -21,7 +21,8 @@ import re
 import glob
 import html
 import subprocess
-from datetime import date
+import json
+from datetime import date, datetime
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -172,6 +173,22 @@ def ensure_server():
     )
 
 
+def check_coverage(md_text):
+    """X の一覧との照合が3時間以内で漏れ0件か、レポートに「収集した時刻」があるかを確かめる（無ければ作らない）"""
+    rec = Path(os.environ.get("BOOKMARK_CHECK", BOOKMARKS_DIR / ".last_check.json"))
+    try:
+        d = json.loads(rec.read_text(encoding="utf-8"))
+        age = (datetime.now() - datetime.fromisoformat(d["checked_at"])).total_seconds() / 3600
+    except (OSError, ValueError, KeyError):
+        sys.exit("NG：X の一覧との照合の記録が無い。先に最新分を集めて照合する")
+    if age > 3:
+        sys.exit(f"NG：照合が {age:.1f} 時間前で古い。最新分を集め直して照合する")
+    if d.get("missing"):
+        sys.exit(f"NG：保存ファイルに無いブックマークが {len(d['missing'])} 件ある：{d['missing']}")
+    if "収集した時刻" not in md_text:
+        sys.exit("NG：レポートに「収集した時刻」の行が無い")
+
+
 def main():
     md_path = Path(sys.argv[1]).expanduser() if len(sys.argv) > 1 else find_latest_md()
     if not md_path.exists():
@@ -179,6 +196,8 @@ def main():
         sys.exit(1)
 
     md_text = md_path.read_text(encoding="utf-8")
+    if md_path.name.endswith("分析.md"):
+        check_coverage(md_text)
     m = re.search(r"\d{4}-\d{2}-\d{2}", md_path.name)  # ファイル名から日付を拾う
     title = f"ブックマーク分析レポート {m.group(0)}" if m else "ブックマーク分析レポート"
     # 分析レポート以外（項目の説明などの別資料）は、md の1行目の見出しを題名にする
