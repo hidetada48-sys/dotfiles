@@ -682,6 +682,35 @@ def stop_on_unnumbered_asks(body):
     return True
 
 
+# ─── 直しの件・作業の状況のレポートの型（2026-12-23 専務「直せ」・控え帳 12/22 14:38「今伝えたい事と過去のことの区別がつかない　直ったのか直ってないのかもわからない」）───
+# 判定は隣の status_layout.py（mino-sakura-hq の tools/report_html.py と共用）。
+# 比較・分析・手順なのに題名の言葉で掛かったときは、書き出しに「型の対象外：理由」を書けば通る
+OUT_OF_LAYOUT = _re.compile(r"^\s*型の対象外\s*[：:]\s*\S", _re.M)
+
+
+def stop_on_status_layout(title, inv, body):
+    if OUT_OF_LAYOUT.search(inv or ""):
+        return False
+    try:
+        spec = importlib.util.spec_from_file_location("status_layout", Path(__file__).with_name("status_layout.py"))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+    except Exception as ex:
+        print(f"注意：レポートの型の点検ができませんでした（{ex}）")
+        return False
+    h1 = _re.search(r"^#\s+(.*)$", body or "", _re.M)
+    bad = m.status_layout_issues(title + " " + (h1.group(1) if h1 else ""), body)
+    if not bad:
+        return False
+    print("NG：直しの件・作業の状況のレポートが型どおりでない。上から次の順に組み直してから、もう一度 --report する（2026-12-23 専務「直せ」）：")
+    print("  ## いまの状態（○月○日 ○時 時点） → ## 残っている課題（No.・課題・直ったか・次にすること・誰が）")
+    print("  → ## 直った物（No.・課題の名前・直った日・確かめた結果） → 説明 → ## ここから下は過去の経緯（○月○日まで）")
+    print("  課題も直った物も、無いときは見出しを置いて「なし」と書く。比較・分析・手順なら書き出しに「型の対象外：理由」を書く")
+    for b in bad:
+        print(f"  {b}")
+    return True
+
+
 def stop_on_prose(body):
     bad = prose_lines(body)
     if not bad:
@@ -1059,6 +1088,8 @@ if __name__ == "__main__":
             sys.exit(1)
         # 案ごとの5つの見出しは AI を使わずに数える（待ち時間なし・2026-10-17 専務承認）。
         # レポート全体の「お尋ねに答え切っているか」の AI の点検は、待ち時間が増えるため加えない（同日 専務指示）
+        if stop_on_status_layout(sys.argv[3] if len(sys.argv) >= 4 else "", inv, body):   # 最新と過去・直ったかの型（2026-12-23）
+            sys.exit(1)
         if (stop_on_prose(body) or stop_on_table_notes(body) or stop_on_diff_tables(body)
                 or stop_on_thin_options(body) or stop_on_jargon(path)
                 or stop_on_plain(body, inv, check_answer=False)):
