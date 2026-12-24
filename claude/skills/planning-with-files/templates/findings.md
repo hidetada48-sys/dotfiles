@@ -2,7 +2,7 @@
 <!-- 
   WHAT: Your knowledge base for the task. Stores everything you discover and decide.
   WHY: Context windows are limited. This file is your "external memory" - persistent and unlimited.
-  WHEN: Update after ANY discovery, especially after 2 view/browser/search operations (2-Action Rule).
+  WHEN: Update when you learn something you would need after a context reset.
 -->
 
 ## Requirements
@@ -24,7 +24,7 @@
 <!-- 
   WHAT: Key discoveries from web searches, documentation reading, or exploration.
   WHY: Multimodal content (images, browser results) doesn't persist. Write it down immediately.
-  WHEN: After EVERY 2 view/browser/search operations, update this section (2-Action Rule).
+  WHEN: When a finding would be needed after a context reset.
   EXAMPLE:
     - Python's argparse module supports subcommands for clean CLI design
     - JSON module handles file persistence easily
@@ -75,21 +75,11 @@
 ## Visual/Browser Findings
 <!-- 
   WHAT: Information you learned from viewing images, PDFs, or browser results.
-  WHY: CRITICAL - Visual/multimodal content doesn't persist in context. Must be captured as text.
-  WHEN: IMMEDIATELY after viewing images or browser results. Don't wait!
+  WHY: Images and browser pages are lost when the context resets; text in this file is not.
+  WHEN: When you will need what the image or page showed later in the task.
   EXAMPLE:
     - Screenshot shows login form has email and password fields
     - Browser shows API returns JSON with "status" and "data" keys
 -->
-<!-- CRITICAL: Update after every 2 view/browser operations -->
-<!-- Multimodal content must be captured as text immediately -->
 -
 
----
-<!-- 
-  REMINDER: The 2-Action Rule
-  After every 2 view/browser/search operations, you MUST update this file.
-  This prevents visual information from being lost when context resets.
--->
-*Update this file after every 2 view/browser/search operations*
-*This prevents visual information from being lost*

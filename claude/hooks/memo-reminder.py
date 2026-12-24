@@ -15,7 +15,7 @@ prompt = data.get("prompt", "")
 # 「記憶して」を検知したらリマインドを出力（stdoutがClaudeのコンテキストに渡る）
 if "記憶して" in prompt:
     print(
-        "[記憶] mcp__basic-memory__write_note を使ってbasic-memoryに保存してください。"
+        "[記憶] mcp__basic-memory__bm_write（project=\"main\"）を使ってbasic-memoryに保存してください。"
         "auto-memoryシステムは使わないこと。"
     )
 

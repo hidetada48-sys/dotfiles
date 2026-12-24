@@ -184,19 +184,3 @@ Action: Read config.json
 Success!
 ```
 
----
-
-## The Read-Before-Decide Pattern
-
-**Always read your plan before major decisions:**
-
-```
-[Many tool calls have happened...]
-[Context is getting long...]
-[Original goal might be forgotten...]
-
-→ Read task_plan.md          # This brings goals back into attention!
-→ Now make the decision       # Goals are fresh in context
-```
-
-This is why Manus can handle ~50 tool calls without losing track. The plan file acts as a "goal refresh" mechanism.

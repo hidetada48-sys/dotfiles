@@ -22,7 +22,7 @@ rules/ checks:
 
 Skill checks:
 - SIMPLE: 0–1 skills is fine.
-- ALL tiers: If skills exist, descriptions should be <12 words and say when to use.
+- ALL tiers: If skills exist, descriptions should say what the skill does, when to use it, and when not to if it could be confused with another skill.
 - STANDARD+: Low-frequency skills may use `disable-model-invocation: true`, but Claude Code plugin skills should not rely on it until upstream invocation bugs are fixed.
 
 MEMORY.md checks, STANDARD+:
@@ -37,8 +37,8 @@ AGENTS.md checks, COMPLEX multi-module only:
 
 MCP token cost, ALL tiers:
 - Count MCP servers and estimate token overhead, ~200 tokens/tool and ~25 tools/server
-- If estimated MCP tokens >10% of 200K context, flag context pressure
-- If >6 servers, flag as HIGH: likely exceeding 12.5% context overhead
+- Compare against the context window of the model in use (1M on current Opus and Sonnet, 200K on Haiku 4.5)
+- If estimated MCP tokens >10% of that window, flag context pressure; if >12.5%, flag as HIGH
 - Flag too-narrow filesystem allowlists when `~/.claude/projects/.../tool-results` denials indicate breakage
 - Flag idle/rarely-used servers to disconnect and reclaim context
 

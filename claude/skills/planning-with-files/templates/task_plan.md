@@ -123,10 +123,10 @@ Phase 1
 <!-- 
   REMINDERS:
   - Update phase status as you progress: pending → in_progress → complete
-  - Re-read this plan before major decisions (attention manipulation)
+  - Re-read this plan after a context reset
   - Log ALL errors - they help avoid repetition
   - Never repeat a failed action - mutate your approach instead
 -->
 - Update phase status as you progress: pending → in_progress → complete
-- Re-read this plan before major decisions (attention manipulation)
+- Re-read this plan after a context reset
 - Log ALL errors - they help avoid repetition

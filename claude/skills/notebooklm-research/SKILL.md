@@ -28,4 +28,5 @@ description: notebooklm-py CLIを使ってNotebookLMで調査する。「noteboo
 
 ## 注意事項
 - Jina/WebSearchで代替しない
-- `notebooklm-py` が未インストールの場合は `notebooklm login` を案内する
+- `notebooklm-py` が未インストールの場合は、その旨をユーザーに伝えて止まる
+- ログインしていない場合は `notebooklm login` を案内する

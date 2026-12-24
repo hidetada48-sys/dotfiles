@@ -12,7 +12,7 @@ The goal is to find violations and identify the misaligned layer, calibrated to 
 
 **Output language:** Check in order: (1) CLAUDE.md `## Communication` rule (global takes precedence over local); (2) language of the user's recent conversation messages; (3) default English. Apply the detected language to all output including progress lines, the report, and the stop-condition question.
 
-**IMPORTANT:** Before the first tool call, output a progress block in the output language:
+Before the first tool call, output a progress block in the output language:
 
 ```
 Step 1/3: Collecting configuration data
@@ -80,7 +80,7 @@ names = list(s.keys()) if isinstance(s, dict) else list(s)
 n = len(names)
 print(f'servers({n}):', ', '.join(names))
 est = n * 25 * 200
-print(f'est_tokens: ~{est} ({round(est/2000)}% of 200K)')
+print(f'est_tokens: ~{est} ({est/10000:.1f}% of 1M)')
 
 print('=== MCP FILESYSTEM ===')
 if isinstance(s, list):

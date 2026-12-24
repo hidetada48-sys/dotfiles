@@ -55,6 +55,36 @@ def extract(htmltext):
     return ans1, ans2
 
 
+def load_items(logd, htmltext):
+    """出題の記録から設問の一覧を作る。返り値＝(設問の一覧, 記録の不備の一覧)。
+    模試＝questions（mondai_id で照らす）／類題集＝problems（2026-12-24 対応。以前は0問と数えていた）。
+    類題集の古い記録には mondai_id が無いので、そのときは巻末①の並び順で照らし、件数の一致を必須にする。"""
+    rows = re.findall(r'<p class="ansrow"><b>(.*?)：</b>', htmltext, re.S)
+    ids = [_html.unescape(x).strip() for x in rows]
+    if logd.get("questions") is not None:
+        qs, faults = logd["questions"], []
+    else:
+        src = logd.get("problems") or []
+        faults = []
+        if len(ids) != len(set(ids)):
+            faults.append("巻末①に同じ番号の問題が2つ以上ある（番号を分けること）")
+        has = [p for p in src if p.get("mondai_id")]
+        if has and len(has) != len(src):
+            faults.append("mondai_id のある問題と無い問題が混ざっている")
+        if not has and len(src) != len(ids):
+            faults.append(f"記録の問題 {len(src)}問 ≠ 巻末① {len(ids)}問")
+        qs = []
+        for i, p in enumerate(src):
+            q = dict(p)
+            q["mondai_id"] = p.get("mondai_id") or (ids[i] if i < len(ids) else f"記録の{i + 1}問目")
+            # 形式の記載が無い数学は計算問題とみなす（固有名詞が無く 2C が要らないため）
+            q.setdefault("format", "計算" if "数学" in str(logd.get("subject", "")) else "")
+            qs.append(q)
+    if not qs:
+        faults.append("出題の記録に設問が1問も無い（questions も problems も空）")
+    return qs, faults
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding='utf-8')
@@ -113,7 +143,7 @@ def main():
 
     ans1, ans2 = extract(htmltext)
     logd = json.load(open(log, encoding="utf-8"))
-    qs = logd.get("questions", [])
+    qs, faults = load_items(logd, htmltext)
     fmt_of = {q.get("mondai_id"): q.get("format", "") for q in qs}
     # 設問ごとのメタ（採点の合格条件・許容の幅）。2026-08-24 対策B で参照する。
     qmeta_of = {q.get("mondai_id"): q for q in qs}
@@ -127,7 +157,7 @@ def main():
     miss_in_ans1 = sorted(set_log - set_a1)   # 巻末①に無い（＝出題に対し解答一覧が欠落）
     miss_in_rd = sorted(set_log - set_rd)     # rederived に無い（＝2Aを飛ばした問）
     extra_rd = sorted(set_rd - set_log)       # log に無い id を書いた
-    completeness_ok = not (miss_in_ans1 or miss_in_rd or extra_rd)
+    completeness_ok = not (miss_in_ans1 or miss_in_rd or extra_rd or faults)
 
     problems = []
     twoB_all = True
@@ -191,6 +221,7 @@ def main():
         twoB_all_pass=twoB_all,
         twoA_short_all_pass=twoA_all,
         completeness_ok=completeness_ok,
+        log_faults=faults,
         twoC_all_present=twoC_ok,
         twoC_missing=twoC_missing,
         twoC_review=twoC_review,
@@ -218,6 +249,8 @@ def main():
         print(f"    ✗ twoC 未記入（2Cを飛ばしている）: {twoC_missing[:20]}")
         print("      → 各問の固有名詞・年号を web で裏取りし、rederived に "
               '"twoC":"ok"（または固有名詞なしは "na"）を入れて再実行すること。')
+    for x in faults:
+        print(f"    ✗ {x}")
     if miss_in_ans1:
         print(f"    ✗ 巻末①に無い出題: {miss_in_ans1}")
     if miss_in_rd:

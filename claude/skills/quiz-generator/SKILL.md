@@ -25,8 +25,7 @@ description: >
 ## ステップ 0：写真の受け入れ（必須・省略禁止）
 
 **このステップは Claude が全部やる。ユーザーは撮った写真を置くだけでよい。**
-以前はここを人手でやっていた（向きを直す・ページ番号を読む・ファイル名を付ける）が、
-skillの中に取り込んだ。
+向きを直す・ページ番号を読む・ファイル名を付けるところまで、このステップで行う。
 
 ### 0-1　向きを決める
 
@@ -595,7 +594,7 @@ p.13 ③(4) 問2（関連）： 答えのみ（簡潔に）
 
 **巻末②　解説**
 ```
-p.13 ③(4) 問1（類似）
+p.13 ③(4) 問1（類似）　答え：巻末①と同じ答え
 解説：時差の計算手順、考え方、間違えやすいポイントを詳細に記述
 ...全問分
 ```
@@ -637,6 +636,8 @@ HTML と同時に、作成した問題の記録を JSON ファイルとして出
   ],
   "problems": [
     {
+      "mondai_id": "p.26 ③ 問1（類似）",
+      "format": "計算 / 選択 / 穴埋め / 記述 など",
       "source": "p.26 ③",
       "type": "類似",
       "difficulty": 0,
@@ -649,6 +650,10 @@ HTML と同時に、作成した問題の記録を JSON ファイルとして出
   ]
 }
 ```
+
+※ `mondai_id` は**巻末①の「：」の前と同じ文字列**、`format` は答え方の形式（2026-12-24 追加）。
+　 答えの検証（`av_report.py`）がこの2つで1問ずつ照らす。`format` に「記述」「図表」とあれば目で確かめる扱い、
+　 それ以外は独立に解いた答えと文字で照らす。
 
 ※ `pitfall` は**関連（数学は類似2・類似3）に必須**（2026-08-11）。ステップ4の
 　 つまずき駆動を機械で担保する `check_pitfalls.py` がこの欄を見る。空欄・キー無しは配布不可。
@@ -708,8 +713,11 @@ log = {
     "subject": "教科名",
     "unit": "単元名",
     "difficulty": {"類似": 0, "関連": 1},
+    "test_range": test_range,            # 次のテストの出題範囲（見開き単位）
+    "pages_scanned": pages_scanned,      # 実際に読んだページ
+    "visual_emphasis": visual_emphasis,  # ステップ3aで読み取った内容
     "problems": [
-        # 各問題のオブジェクトを配列で列挙（wrong_count: 1 で開始）
+        # 各問題を上の「JSON 構造」の項目で列挙（wrong_count: 1 で開始、関連と類似2・3は pitfall 必須）
     ],
 }
 with open(log_path, "w", encoding="utf-8") as f:
@@ -840,5 +848,5 @@ JSON を受け取ったら、問題生成の前に以下を必ず聞く。
 - `~/.claude/skills/quiz-generator/references/check_leak.py` — **答えの漏れ検査**（ステップ5・必須）
 - `~/.claude/skills/quiz-generator/references/check_coverage.py` — **材料が全範囲を覆うかの検査**（模試の前・空ページはNG）
 - `~/.claude/skills/quiz-generator/references/check_pitfalls.py` — **つまずき反映の検査**（関連/類似2-3のpitfall＋巻末▶。数学/その他で分岐・必須）
-- `~/.claude/skills/quiz-generator/references/run_checks.sh` — 上記3関門をまとめて通すランナー（`<html> [log.json [range]]`）
+- `~/.claude/skills/quiz-generator/references/run_checks.sh` — 上記3つと、模試だけに掛かる検査（ヒント・配点・承認・難易度）をまとめて通すランナー（`<html> [log.json [range]]`）
 - `~/.claude/skills/quiz-generator/references/publish_to_drive.sh` — **配布の関門**。内部で run_checks を先に通し、①漏れ②カバレッジ④つまずきが揃わないとDriveへ上げない

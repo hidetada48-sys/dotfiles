@@ -10,7 +10,7 @@ source: https://github.com/obra/superpowers/tree/main/skills/brainstorming
 
 Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
 
-Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design in small sections (200-300 words), checking after each section whether it looks right so far.
+Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design in sections small enough to review one at a time, checking after each section whether it looks right so far.
 
 ## The Process
 
@@ -28,7 +28,7 @@ Start by understanding the current project context, then ask questions one at a 
 
 **Presenting the design:**
 - Once you believe you understand what you're building, present the design
-- Break it into sections of 200-300 words
+- Break it into sections that each cover one decision or component
 - Ask after each section whether it looks right so far
 - Cover: architecture, components, data flow, error handling, testing
 - Be ready to go back and clarify if something doesn't make sense

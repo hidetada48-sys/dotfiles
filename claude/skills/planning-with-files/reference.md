@@ -43,15 +43,7 @@ Filesystem = Disk (persistent, unlimited)
 
 > "Creates and updates todo.md throughout tasks to push global plan into model's recent attention span."
 
-**Problem:** After ~50 tool calls, models forget original goals ("lost in the middle" effect).
-
-**Solution:** Re-read `task_plan.md` before each decision. Goals appear in the attention window.
-
-```
-Start of context: [Original goal - far away, forgotten]
-...many tool calls...
-End of context: [Recently read task_plan.md - gets ATTENTION!]
-```
+In this skill the plan is a record to resume from: re-read `task_plan.md` after a context reset, not before each decision.
 
 ### Principle 5: Keep the Wrong Stuff In
 
@@ -170,7 +162,7 @@ Manus operates in a continuous 7-step loop:
 | File | Purpose | When Created | When Updated |
 |------|---------|--------------|--------------|
 | `task_plan.md` | Phase tracking, progress | Task start | After completing phases |
-| `findings.md` | Discoveries, decisions | After ANY discovery | After viewing images/PDFs |
+| `findings.md` | Discoveries, decisions | Task start | When you learn something you would need after a context reset |
 | `progress.md` | Session log, what's done | At breakpoints | Throughout session |
 | Code files | Implementation | Before execution | After errors |
 
@@ -178,7 +170,6 @@ Manus operates in a continuous 7-step loop:
 
 ## Critical Constraints
 
-- **Single-Action Execution:** ONE tool call per turn. No parallel execution.
 - **Plan is Required:** Agent must ALWAYS know: goal, current phase, remaining phases
 - **Files are Memory:** Context = volatile. Filesystem = persistent.
 - **Never Repeat Failures:** If action failed, next action MUST be different

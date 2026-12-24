@@ -81,7 +81,7 @@
         ]
       },
       {
-        "matcher": "mcp__basic-memory__write_note",
+        "matcher": "mcp__basic-memory__(write_note|bm_write)",
         "hooks": [
           {
             "type": "command",

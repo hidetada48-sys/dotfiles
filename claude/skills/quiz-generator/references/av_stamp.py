@@ -91,7 +91,9 @@ def main():
         return 1
     if log:
         try:
-            n_log = len(json.load(open(log, encoding="utf-8")).get("questions", []))
+            _d = json.load(open(log, encoding="utf-8"))
+            # 模試=questions／類題集=problems（2026-12-24 類題集に対応）
+            n_log = len(_d["questions"] if _d.get("questions") is not None else (_d.get("problems") or []))
             if rc.get("count_log") != n_log:
                 print(f"[NG] レシートの出題数({rc.get('count_log')}) と log({n_log}) が不一致。av_report をやり直すこと。")
                 return 1

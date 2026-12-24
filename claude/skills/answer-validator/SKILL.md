@@ -14,7 +14,7 @@ quiz-generator / mock-test-generator が生成したHTML問題集を受け取り
 全問の答えを3段階で自動検証して検証レポートを出力する。
 ユーザーの操作は不要。ファイルのパスを渡すだけでよい。
 
-**検証は 2A → 2B → 2C の3段階**（旧版では知識検証が「2D」と書かれ 2C が欠番だった。番号を詰めた）。
+**検証は 2A → 2B → 2C の3段階**。
 その前に**ステップ0で「答えが見えていないか」を調べる**。
 
 ---
@@ -53,7 +53,7 @@ python ~/.claude/skills/quiz-generator/references/check_leak.py <対象HTML>
 
 | 抽出対象 | 抽出先 |
 |---------|--------|
-| 問題番号 | `question_id`（例：大問1-(1)、p.13③(4)問1） |
+| 問題番号 | `question_id`（例：大問1(1)、p.13③(4)問1） |
 | 問題文 | `question_text` |
 | 解答一覧（巻末①）の答え | `answer_listed` |
 | 解説（巻末②）に記載された答え | `answer_in_explanation` |
@@ -204,7 +204,7 @@ quiz-generator / mock-test-generator に以下を貼って修正を依頼して�
 スタンプを押し配信した（証拠物ゼロ）。これを封じるため、レシート無しではスタンプできない。
 
 全問 ✓（✗0件）にしたら、独立解答（2A）を**全 mondai_id ぶん**列挙したファイル
-`rederived.json` を作り（`{ "1-【1】": {"a":"蘇我氏","twoC":"ok"}, ... 全問 ... }`）、次を通す：
+`rederived.json` を作り（`{ "大問1(1)": {"a":"蘇我氏","twoC":"ok"}, ... 全問 ... }`）、次を通す：
 
 ```bash
 python3 ~/.claude/skills/quiz-generator/references/av_report.py <HTML> <log/出題履歴.json> --rederived <rederived.json>
