@@ -244,7 +244,13 @@ def to_report(path, title, place=None):
     ok = (repo / ".reports_html" / (rel[:-3] + ".html")).exists()
     print(("OK：レポートにした " if ok else "NG：HTMLにできなかった ") + str(out))
     if not ok:
-        print(r.stdout[-500:], r.stderr[-500:])
+        ng = [ln for ln in r.stdout.splitlines() if "[NG]" in ln]
+        if ng:   # 書き方の基準に外れた（mino-sakura-hq docs/HTMLレポートの書き方.md・2026-12-24 専務決定）
+            out.unlink()   # いま作った md だけを消す（下書きは残る）＝直したあと、同じ名前で作り直せる
+            print("レポートの書き方の基準に外れている。下書きを直してから、もう一度 --report する：")
+            print("\n".join(ng[:40]))
+        else:
+            print(r.stdout[-500:], r.stderr[-500:])
         return 1
     print("チャットに出すのは次の3行（結論・リンク・伺い。レポートの中身は書き写さない）：")
     print("  1行目：結論")
@@ -841,7 +847,8 @@ def jargon_hits(msg):
             continue
         body = __import__("re").sub(r"\(https?://[^)]*\)|`[^`]*`", "", line)   # URL とファイル名（`…`）は見ない
         for w in words:
-            if w in body:
+            # レポートでは「＝」を使わないため、「〜とは」「〜（…）」の言い換えも認める（2026-12-24 専務決定）
+            if w in body and not any(w + x in body for x in ("とは", "」とは", "（")):
                 hits.append((w, line.strip()[:60]))
     return hits
 

@@ -123,6 +123,10 @@ def last_exchange(transcript):
         if e.get("type") != "user" or e.get("isMeta") or e.get("isCompactSummary"):
             continue
         user = user_text(c)
+        # 2026-12-24：手順書（スキル）を読み込んだときに差し込まれる本文は、専務のお言葉に数えない
+        # （専務の「１良い　２良い」のあとに手順書を読み込み、本文を直前のご発言と取り違えて止めた）
+        if user and user.lstrip().startswith("Base directory for this skill:"):
+            user = None
     return user, ""
 
 
