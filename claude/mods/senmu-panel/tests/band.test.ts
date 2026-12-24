@@ -394,6 +394,53 @@ test('自動の実行（claude -p）では頼まない', async ($, on) => {
   expect(asks.length).toBe(0)
 })
 
+// その日の最初の起動のときのメールの確認（2026-12-24 専務「8：00ではなくその日の起動時」）
+function mockMail(on: Parameters<TestBody>[1], env: Record<string, string>) {
+  mockPull(on, { env })
+  const asks: string[] = []
+  on('prompt.submit', ($, e) => {
+    if (e.text.startsWith('【朝のメールの確認】')) asks.push(e.text)
+    return { text: e.text, context: e.context }
+  })
+  return asks
+}
+
+test('メールの確認は、その日の最初の起動で1回だけ頼み、翌日の起動でまた頼む', async ($, on) => {
+  const clock = mock.clock(on, { now: at(7, 0) })
+  mock.store(on)
+  const asks = mockMail(on, { COMPUTERNAME: 'MINO_SENMU' })
+  const open = async () => {
+    await $.session.start({ cwd: '/h/mino-sakura-hq', surface: 'desktop', isInteractive: true })
+    await clock.advance(20000)
+  }
+  await open()
+  expect(asks.length).toBe(1)
+  await open()
+  expect(asks.length).toBe(1)
+  await clock.set(at(7, 0, 13))
+  await clock.advance(20000)
+  expect(asks.length).toBe(1) // 日をまたいだだけでは頼まない
+  await open()
+  expect(asks.length).toBe(2)
+})
+
+test('メールの確認は、専務PCのほか・自動の実行では頼まない', async ($, on) => {
+  const clock = mock.clock(on, { now: at(7, 0) })
+  mock.store(on)
+  const env: Record<string, string> = {}
+  const asks = mockMail(on, env)
+  const open = async () => {
+    await $.session.start({ cwd: '/h/mino-sakura-hq', surface: 'desktop', isInteractive: true })
+    await clock.advance(20000)
+  }
+  await open() // Linux（COMPUTERNAME が無い）
+  expect(asks.length).toBe(0)
+  env.COMPUTERNAME = 'MINO_SENMU'
+  env.CLAUDE_CODE_ENTRYPOINT = 'sdk-cli'
+  await open()
+  expect(asks.length).toBe(0)
+})
+
 // 定期の知らせや報告は、非アクティブなセッションが引き受ける（2026-12-10 専務「直せ」）
 //   other＝ほかのセッションの記録（lastPrompt＝専務が最後に打ち込んだ時刻）
 function mockSessions(on: Parameters<TestBody>[1], other: { lastPrompt: number; status: string; alive: number }) {
