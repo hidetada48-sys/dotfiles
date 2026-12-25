@@ -530,14 +530,20 @@ BROKEN_RE = __import__("re").compile(
 ASK_FIX_RE = __import__("re").compile(r"(直し|直して|修正し|修正して|作り直して|差し替え(て)?)(も)?(よろしい|よい|いい)(です|でしょう)か")
 
 
+# ★2026-12-25 専務「ルールを徹底させろ」（控え帳 12/24 17:16）：欄に「まだ作っていない」と書いただけで通っていた。
+#   欄があっても、試していない書き方で始まるときは欄が無いのと同じに扱う
+NOT_TRIED_RE = __import__("re").compile(
+    r"^\s*試した直し\s*[：:]\s*(まだ|未|これから|なし|無し|無い|ない|作っていない|試していない)", __import__("re").M)
+
+
 def stop_on_no_tried_fix(inv, body):
-    if TRIED_FIX_RE.search(inv or ""):
+    if TRIED_FIX_RE.search(inv or "") and not NOT_TRIED_RE.search(inv or ""):
         return False
     text = body or ""
     asks = [l.strip() for l in text.splitlines() if ASK_FIX_RE.search(l)]
     if not asks or not BROKEN_RE.search(text):
         return False
-    print("NG：プログラムが動かない・読めない話で「直してよいか」を伺っているのに、書き出しに「試した直し」の欄が無い。")
+    print("NG：プログラムが動かない・読めない話で「直してよいか」を伺っているのに、書き出しに「試した直し」の欄が無い（または、まだ試していない）。")
     print("    伺う前に、原因を調べ、直しをコピーで作って試す。伺ってよいのは「試し済みの直しに差し替えてよいか」だけ：")
     print("  試した直し：収集プログラムのコピーを通常版の画面で読む形に直し、12/7〜12/16 の7件を読めた")
     print("    （2026-12-21 専務「両方直せ」・控え帳 12/17「怠慢グセを許さない方策を考えろ」）")
