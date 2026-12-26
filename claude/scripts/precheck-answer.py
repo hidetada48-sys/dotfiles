@@ -1036,6 +1036,68 @@ def stop_on_plain(msg, inventory="", check_answer=True):
     return True
 
 
+# ─── 控え帳 2026-12-26 の2件（同日 専務「両方入れて」・正典＝mino-sakura-hq docs/plans/2026-12-26-控え帳2件（12月26日）の原因と直し方.md）───
+# 直し1：レポートのリンクがある返答で、レポートに書いてある中身をチャットにも重ねて書いていたら止める
+#   事例＝12/26 08:05 抄紙機プレス駆動の理由の調査で、レポートを出した上に5文を重ねて書いた（262字で長さの点検は通った）
+TERM_RE = _re.compile(r"[0-9][0-9,.]*|[一-龥々]{2,}|[ァ-ヶー]{3,}|[A-Za-z]{2,}")
+ASK_SENT = _re.compile(r"よろしい|でしょうか|ですか|ください|伺い|お願い|お返事")
+COPY_LIMIT = 3                # 結論の1文目と伺いのほかに、この数以上の文が重なれば止める
+
+
+def copied_sentences(body):
+    """結論の1文目と伺いを除き、リンク先のレポート（8830）の中身と言葉の7割以上が重なる文を返す"""
+    import urllib.parse
+    repo = next((d for d in [Path.cwd(), *Path.cwd().parents] if (d / "tools/report_html.py").exists()),
+                Path.home() / "mino-sakura-hq")
+    rep = ""
+    for u in _re.findall(r"\]\((http://127\.0\.0\.1:8830/[^)]+)\)", body or ""):
+        rel = urllib.parse.unquote(urllib.parse.urlparse(u).path).lstrip("/")
+        f = repo / (rel[:-5] + ".md")
+        if rel.endswith(".html") and f.exists():
+            rep += f.read_text(encoding="utf-8", errors="replace")
+    if not rep:
+        return []
+    rep = rep.replace(",", "")
+    asks = bool(ASK_SENT.search(body))
+    text = _re.sub(r"\[[^\]]*\]\([^)]*\)", "", body)
+    sents = [x.strip() for x in _re.split(r"[。\n]", text) if len(x.strip()) >= 8]
+    hits = []
+    for x in sents[1:]:
+        if ASK_SENT.search(x) or (asks and _re.match(r"\d+[.．]", x)):   # 伺いの文と、伺いの番号つきの項目は数えない
+            continue
+        t = set(TERM_RE.findall(x.replace(",", "")))
+        if len(t) >= 3 and sum(w in rep for w in t) / len(t) >= 0.7:
+            hits.append(x)
+    return hits
+
+
+def stop_on_copied(body):
+    hits = copied_sentences(body)
+    if len(hits) < COPY_LIMIT:
+        return False
+    print("NG：レポートに書いた中身を、チャットにも重ねて書いている。結論・リンク・伺いだけにする（2026-12-26 専務「両方入れて」）：")
+    for h in hits:
+        print(f"  「{h[:60]}」")
+    return True
+
+
+# 直し2：報告・調査・原因・理由・経緯のお尋ねには、長さによらずレポートで答える（150字以内の〔B〕はもともと測らない）
+#   事例＝12/26 07:38「昨日の販売管理ソフトの照合結果の報告をしろ」にチャットだけで答えた（219字）
+#   「原因を直せ」のような作業のご依頼は対象にしない＝尋ねる形・報告を求める形の言葉だけを見る
+REPORT_ASKED = _re.compile(
+    r"(報告|調査|検証|分析)(を)?(し|せ|くれ|結果|は)|調べ(て|ろ)|なぜ|どうして|何故"
+    r"|(原因|理由|経緯)(は|が|を(教え|調べ|説明|報告|示|知))|(原因|理由|経緯)[。？?]?\s*$")
+
+
+def stop_on_report_asked(inv, body):
+    asked = _asked_line(inv)
+    if "http://127.0.0.1:883" in (body or "") or not REPORT_ASKED.search(asked) or PLACE_ASKED.search(asked):
+        return False
+    print("NG：報告・調査・原因・理由・経緯のお尋ねなので、短くてもレポートにしてリンクで答える（2026-12-26 専務「両方入れて」）：")
+    print("  python ~/.claude/scripts/precheck-answer.py --report <下書き> <題名> <置き場＝業務は参謀名／仕組み／会話>")
+    return True
+
+
 INV_RE = __import__("re").compile(r"<!--\s*中身(.*?)-->", __import__("re").S)
 
 
@@ -1113,6 +1175,8 @@ if __name__ == "__main__":
     rc = main()                                           # ②
     if rc != 0:
         sys.exit(rc)
+    if stop_on_copied(body) or stop_on_report_asked(inv, body):   # 重ねて書かない・報告はレポートで（2026-12-26）
+        sys.exit(1)
     if stop_on_jargon(path):
         sys.exit(1)
     bad = dead_links(body)
