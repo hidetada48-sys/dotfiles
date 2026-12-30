@@ -593,7 +593,19 @@ def stop_on_noask(body):
 MAKE_RE = __import__("re").compile(r"(エクセル|スライド資料|説明資料).*作(って|成して)(も)?(よろし|よい|いい|良い)")
 
 
-def stop_on_make_without_diagnosis(body):
+# ★既にある物と同じ作りの依頼（「同様のもの」「○○と同じ作り」「ベースに」）では診断を伺わない（11/9 専務「同じなのにクオリティ診断？は？」・12/31 専務「ルールではどうなっている　覚えろ」）
+SAME_ASKED = __import__("re").compile(r"同様(の|に|な)|と同じ(作り|形|ように|様に|書式|体裁|中身|で|物|もの)|をベースに")
+DIAG_ASK = __import__("re").compile(r"クオリティ診断.*(どちら|どれ|しますか|①)")
+
+
+def stop_on_make_without_diagnosis(body, asked=""):
+    if SAME_ASKED.search(asked or ""):
+        hits = [l.strip() for l in (body or "").splitlines() if DIAG_ASK.search(l)]
+        if hits:
+            print("NG：既にある物と同じ作りのご依頼に、クオリティ診断を伺っている。伺わず、元の物のクオリティのまま作る（2026-11-09・12-31 専務）：")
+            for h in hits[:3]:
+                print(f"  「{h[:60]}」")
+        return bool(hits)
     if "クオリティ診断" in (body or ""):
         return False
     hits = [l.strip() for l in (body or "").splitlines() if MAKE_RE.search(l)]
@@ -1146,7 +1158,7 @@ if __name__ == "__main__":
         sys.exit(1)
     if stop_on_noask(body):                               # 伺わないと決まった事柄（2026-12-01 専務「機械で恒久ルール化しろ」）
         sys.exit(1)
-    if stop_on_make_without_diagnosis(body):              # ①'''' 作る伺いにクオリティ診断（2026-11-04 専務承認）
+    if stop_on_make_without_diagnosis(body, _asked_line(inv)):              # ①'''' 作る伺いにクオリティ診断（2026-11-04 専務承認）
         sys.exit(1)
     if stop_on_unnumbered_asks(body):                     # 伺うリスト・表には番号（2026-11-17 専務承認）
         sys.exit(1)

@@ -430,7 +430,7 @@ def senmu_said_same(evs):
         t = user_text(e)
         if not t or t.lstrip().startswith(("Base directory for this skill", "<")):
             continue
-        if re.search(r"と同じ(作り|形|ように|様に|書式|体裁|中身|で)", t) and not re.search(r"と同じ(では|じゃ)な", t):
+        if re.search(r"と同じ(作り|形|ように|様に|書式|体裁|中身|で|物|もの)|同様(の|に)(もの|物|作|形|エクセル|スライド|資料)", t) and not re.search(r"と同じ(では|じゃ)な", t):
             return True
     return False
 
