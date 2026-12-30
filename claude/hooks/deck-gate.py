@@ -328,10 +328,14 @@ def diagnosis(evs):
     # 私が後でもう一度「クオリティ診断」と書いても前のお答えを捨てない。①②の記号だけは私が伺ったあとのお返事に限る（ほかの意味の①②と取り違えない）
     asked = False
     found = ("", "")
+    prev = ""          # 専務のお返事の直前の私の発言（番号だけのお返事が、診断の伺いへのお答えかを見る）
     for e in evs:
-        if e.get("type") == "assistant" and any(
-                b.get("type") == "text" and "クオリティ診断" in b.get("text", "") for b in blocks(e)):
-            asked = True
+        if e.get("type") == "assistant":
+            mine = "".join(b.get("text", "") for b in blocks(e) if b.get("type") == "text")
+            if mine.strip():
+                prev = mine
+            if "クオリティ診断" in mine:
+                asked = True
             continue
         t = user_text(e)
         if not t:
@@ -340,6 +344,14 @@ def diagnosis(evs):
         if asked:
             words += [("①", "①"), ("②", "②")]
         hits = [(t.find(k), v) for k, v in words if k in t]
+        # 直前に診断を伺ったときは、番号だけ（１・2番 など）と「両方」（体裁も中身も）のお返事も数える
+        # （2026-12-30 専務「直せ」＝「両方」「２」とお答えいただいたのに②と読めず、2回伺い直した）
+        if not hits and "クオリティ診断" in prev:
+            m = re.fullmatch(r"\s*([1１2２])\s*番?\s*(?:で|に|だ|です|にしろ|でいい|でよい)?[。．.]?\s*", t)
+            if m:
+                hits = [(0, "①" if m.group(1) in "1１" else "②")]
+            elif "両方" in t:
+                hits = [(t.find("両方"), "②")]
         if hits:
             found = (min(hits)[1], t.strip()[:80])
     return found
